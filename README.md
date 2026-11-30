@@ -98,12 +98,16 @@ a joint laboratory of the University of Orléans (https://www.univ-orleans.fr),
 the french National Center For Scientific Research (https://www.cnrs.fr) and
 the french Geological Survey (https://www.brgm.fr).
 
-[![logo ISTO][isto-logo]](https://www.isto-orleans.fr) &emsp;
-[![logo CNRS][cnrs-logo]](https://www.cnrs.fr) &emsp;
-[![logo UO][uo-logo]](https://www.univ-orleans.fr) &emsp;
-[![logo BRGM][brgm-logo]](https://www.brgm.fr)
+[![logo ISTO][isto-logo]][isto] &emsp;
+[![logo CNRS][cnrs-logo]][cnrs] &emsp;
+[![logo UO][uo-logo]][uo] &emsp;
+[![logo BRGM][brgm-logo]][brgm]
 
 [isto-logo]: https://calcul-isto.cnrs-orleans.fr/logos/isto-156.png
+[isto]: https://www.isto-orleans.fr
 [cnrs-logo]: https://calcul-isto.cnrs-orleans.fr/logos/cnrs-128.png
+[cnrs]: https://www.cnrs.fr
 [uo-logo]: https://calcul-isto.cnrs-orleans.fr/logos/uo-128.png
+[uo]: https://www.univ-orleans.fr
 [brgm-logo]: https://calcul-isto.cnrs-orleans.fr/logos/brgm-256.png
+[brgm]: https://www.brgm.fr
