@@ -114,6 +114,126 @@ namespace
         };
         return error (0.1) / error (0.05);
     }
+
+    // Whether central_finite_difference <Index, Order> (a...) is noexcept.
+        template <std::size_t Index, std::size_t Order, class... A>
+        constexpr bool
+    nothrow = noexcept (
+        central_finite_difference <Index, Order> (std::declval <A> ()...)
+    );
+
+    // The quotient of a throwing_value_t by the step: its division by the
+    // step, for the second derivatives, throws if Throwing is 5.
+        template <int Throwing>
+        struct
+    throwing_rate_t
+    {
+            double
+        value;
+            friend throwing_rate_t
+        operator / (throwing_rate_t const& a, double h)
+            noexcept (Throwing != 5)
+        {
+            return { a.value / h };
+        }
+    };
+
+    // A value of a function whose operation number Throwing throws: 1, the
+    // multiplication by an int; 2, the sum; 3, the division by an int; 4, the
+    // division by the step.
+        template <int Throwing>
+        struct
+    throwing_value_t
+    {
+            double
+        value;
+            friend throwing_value_t
+        operator * (int k, throwing_value_t const& a) noexcept (Throwing != 1)
+        {
+            return { k * a.value };
+        }
+            friend throwing_value_t
+        operator + (throwing_value_t const& a, throwing_value_t const& b)
+            noexcept (Throwing != 2)
+        {
+            return { a.value + b.value };
+        }
+            friend throwing_value_t
+        operator / (throwing_value_t const& a, int k) noexcept (Throwing != 3)
+        {
+            return { a.value / k };
+        }
+            friend throwing_rate_t <Throwing>
+        operator / (throwing_value_t const& a, double h)
+            noexcept (Throwing != 4)
+        {
+            return { a.value / h };
+        }
+    };
+
+        template <int Throwing>
+        constexpr auto
+    throwing_value = [] (double x) noexcept
+    {
+        return throwing_value_t <Throwing> { x };
+    };
+
+        template <int Throwing>
+        using
+    throwing_value_function_t = decltype (throwing_value <Throwing>);
+
+    // An argument whose operation number Throwing throws: 6, the copy; 7, the
+    // assignment; 8, the shift by the step.
+        template <int Throwing>
+        struct
+    throwing_argument_t
+    {
+            double
+        value;
+            explicit
+        throwing_argument_t (double x) noexcept
+            : value { x }
+        {}
+        throwing_argument_t (throwing_argument_t const& other)
+            noexcept (Throwing != 6)
+            : value { other.value }
+        {}
+            throwing_argument_t&
+        operator = (throwing_argument_t const& other) noexcept (Throwing != 7)
+        {
+            value = other.value;
+            return *this;
+        }
+            friend throwing_argument_t
+        operator + (throwing_argument_t const& a, double delta)
+            noexcept (Throwing != 8)
+        {
+            return throwing_argument_t { a.value + delta };
+        }
+    };
+
+        template <int Throwing>
+        constexpr auto
+    of_throwing_argument = [] (throwing_argument_t <Throwing> const& x) noexcept
+    {
+        return x.value;
+    };
+
+        template <int Throwing>
+        using
+    of_throwing_argument_t = decltype (of_throwing_argument <Throwing>);
+
+        constexpr auto
+    noexcept_identity = [] (auto x) noexcept { return x; };
+
+        using
+    noexcept_identity_t = decltype (noexcept_identity);
+
+        constexpr auto
+    noexcept_first = [] (auto x, auto) noexcept { return x; };
+
+        using
+    noexcept_first_t = decltype (noexcept_first);
 } // namespace
 
 TEST_CASE("exact for the polynomials of degree less than order + accuracy")
@@ -289,4 +409,73 @@ TEST_CASE("the values of the function support the arithmetic of the scheme")
     returns_string = [] (double) { return std::string {}; };
     static_assert (not callable <0, decltype (returns_void), double, double>);
     static_assert (not callable <0, decltype (returns_string), double, double>);
+}
+
+TEST_CASE("noexcept when nothing the scheme does throws")
+{
+    static_assert (nothrow <0, 1, noexcept_identity_t, double, double>);
+    static_assert (nothrow <0, 2, noexcept_identity_t, double, double>);
+    static_assert (nothrow <1, 2, noexcept_first_t, double, double, double>);
+    // The function.
+    static_assert (not nothrow <0, 1, identity_t, double, double>);
+    static_assert (not nothrow <0, 2, identity_t, double, double>);
+    // The arithmetic of the values.
+    static_assert (
+        nothrow <0, 2, throwing_value_function_t <0>, double, double>
+    );
+    static_assert (
+        not nothrow <0, 1, throwing_value_function_t <1>, double, double>
+    );
+    static_assert (
+        not nothrow <0, 1, throwing_value_function_t <2>, double, double>
+    );
+    static_assert (
+        not nothrow <0, 1, throwing_value_function_t <3>, double, double>
+    );
+    static_assert (
+        not nothrow <0, 1, throwing_value_function_t <4>, double, double>
+    );
+    // The second division by the step is only for the second derivatives.
+    static_assert (
+        nothrow <0, 1, throwing_value_function_t <5>, double, double>
+    );
+    static_assert (
+        not nothrow <0, 2, throwing_value_function_t <5>, double, double>
+    );
+    // The arguments.
+    static_assert (nothrow <
+          0, 1, of_throwing_argument_t <0>, double, throwing_argument_t <0>
+    >);
+    static_assert (not nothrow <
+          0, 1, of_throwing_argument_t <6>, double, throwing_argument_t <6>
+    >);
+    static_assert (not nothrow <
+          0, 1, of_throwing_argument_t <7>, double, throwing_argument_t <7>
+    >);
+    static_assert (not nothrow <
+          0, 1, of_throwing_argument_t <8>, double, throwing_argument_t <8>
+    >);
+    // An argument that isn't shifted is copied, never assigned nor shifted.
+    static_assert (nothrow <
+          0, 1, noexcept_first_t, double, double, throwing_argument_t <7>
+    >);
+    static_assert (nothrow <
+          0, 1, noexcept_first_t, double, double, throwing_argument_t <8>
+    >);
+    static_assert (not nothrow <
+          0, 1, noexcept_first_t, double, double, throwing_argument_t <6>
+    >);
+    // The types above compute the right values.
+        auto const
+    x = opaque <double> (1.0);
+    CHECK(central_finite_difference <0, 2> (
+          [] (double t) noexcept { return throwing_value_t <0> { t * t }; }
+        , 0.5
+        , x
+    ).value == 2.0);
+    CHECK(central_finite_difference (
+          of_throwing_argument <0>
+        , 0.5
+        , throwing_argument_t <0> { x }
+    ) == 1.0);
 }

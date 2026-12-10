@@ -164,6 +164,38 @@ detail
         ){
             (k * r + k * r) / k / delta / delta;
         });
+
+    // Nothing differentiable <Order, Function, D, X...> checks throws: calling
+    // the function, copying the arguments, shifting the one at Index and
+    // assigning it, and the arithmetic of the scheme.
+        template <
+              std::size_t Index
+            , std::size_t Order
+            , class Function
+            , class D
+            , class... X
+        >
+        concept
+    nothrow_differentiable =
+        std::is_nothrow_invocable_v <Function&, X const&...>
+        and (std::is_nothrow_copy_constructible_v <X> and ...)
+        and std::is_nothrow_move_assignable_v <argument_t <Index, X...>>
+        and requires (
+              argument_t <Index, X...> const& x
+            , std::invoke_result_t <Function&, X const&...> const& r
+            , int k
+            , D const& delta
+        ){
+            { x + k * delta } noexcept;
+            { (k * r + k * r) / k / delta } noexcept;
+        }
+        and (Order == 1 or requires (
+              std::invoke_result_t <Function&, X const&...> const& r
+            , int k
+            , D const& delta
+        ){
+            { (k * r + k * r) / k / delta / delta } noexcept;
+        });
 } // namespace detail
 
 // The derivative of order Order (1 or 2) of function with respect to its
@@ -176,7 +208,8 @@ detail
 // keeps its type (an int argument would truncate a double step, a float one
 // would round it), and function can be called as an lvalue with the
 // arguments as const lvalues (it is called several times), giving values
-// that support the arithmetic of the scheme.
+// that support the arithmetic of the scheme. It is noexcept when none of these
+// operations throws.
     template <
           std::size_t Index = 0
         , std::size_t Order = 1
@@ -188,6 +221,13 @@ central_finite_difference (
     , auto const& delta
     , auto const&... arguments
 )
+    noexcept (detail::nothrow_differentiable <
+          Index
+        , Order
+        , std::remove_reference_t <decltype (function)>
+        , std::remove_cvref_t <decltype (delta)>
+        , std::remove_cvref_t <decltype (arguments)>...
+    >)
     requires (Index < sizeof... (arguments))
         and detail::implemented <Order, Accuracy>
         and detail::shiftable_by <

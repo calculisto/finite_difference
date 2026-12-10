@@ -34,6 +34,10 @@ when:
   is called several times, and its values support the arithmetic of the
   scheme.
 
+It is `noexcept` when none of these operations throws: calling `f`, copying
+the arguments, shifting the argument `Index` and assigning it, and the
+arithmetic of the scheme.
+
 ### Choosing the step
 A smaller step reduces the truncation error, proportional to `h` to the power
 `Accuracy`, but increases the rounding error, proportional to the machine
