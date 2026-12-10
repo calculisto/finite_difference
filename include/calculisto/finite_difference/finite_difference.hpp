@@ -12,7 +12,7 @@ calculisto::finite_difference
     namespace
 detail
 {
-        // The arguments x, with the one at Index shifted by delta.
+    // The arguments x, with the one at Index shifted by delta.
         template <std::size_t Index, class... X>
         constexpr auto
     shift_by (auto const& delta, std::tuple <X...> const& x)
@@ -23,10 +23,10 @@ detail
         return r;
     }
 
-        // The central scheme for the derivative of order Order with the given
-        // accuracy:
-        //   f^(Order) (x) ~ sum (coefficients[i] * f (x + offsets[i] * h))
-        //                   / denominator / h^Order
+    // The central scheme for the derivative of order Order with the given
+    // accuracy:
+    //   f^(Order) (x) ~ sum (coefficients[i] * f (x + offsets[i] * h))
+    //                   / denominator / h^Order
         template <std::size_t Order, std::size_t Accuracy>
         struct
     stencil;
@@ -79,8 +79,8 @@ detail
         denominator = 12;
     };
 
-        // The term i of the sum: the argument at Index is not shifted for a
-        // zero offset, so that it is passed unchanged (e.g. -0.0 stays -0.0).
+    // The term i of the sum: the argument at Index is not shifted for a zero
+    // offset, so that it is passed unchanged (e.g. -0.0 stays -0.0).
         template <std::size_t Index, class Stencil, std::size_t I>
         constexpr auto
     term (auto& F, auto const& delta, auto const& x)
@@ -124,9 +124,9 @@ detail
         }
     }
 
-        // The argument X can be shifted by multiples of the step D without
-        // changing its type: an int argument would truncate a double step, a
-        // float one would round it.
+    // The argument X can be shifted by multiples of the step D without changing
+    // its type: an int argument would truncate a double step, a float one would
+    // round it.
         template <class X, class D>
         concept
     shiftable_by = requires (X const& x, int k, D const& delta)
@@ -134,7 +134,7 @@ detail
         { x + k * delta } -> std::same_as <X>;
     };
 
-        // The type of the argument at Index.
+    // The type of the argument at Index.
         template <std::size_t Index, class... Args>
         using
     argument_t = std::remove_cvref_t <
@@ -145,8 +145,8 @@ detail
         concept
     implemented = requires { stencil <Order, Accuracy>::denominator; };
 
-        // The function F can be called with the arguments X, and its values
-        // support the arithmetic of a scheme of order Order with a step D.
+    // The function F can be called with the arguments X, and its values support
+    // the arithmetic of a scheme of order Order with a step D.
         template <std::size_t Order, class F, class D, class... X>
         concept
     differentiable = std::invocable <F&, X const&...>
@@ -154,16 +154,14 @@ detail
               std::invoke_result_t <F&, X const&...> const& r
             , int k
             , D const& delta
-        )
-        {
+        ){
             (k * r + k * r) / k / delta;
         }
         and (Order == 1 or requires (
               std::invoke_result_t <F&, X const&...> const& r
             , int k
             , D const& delta
-        )
-        {
+        ){
             (k * r + k * r) / k / delta / delta;
         });
 } // namespace detail

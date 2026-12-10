@@ -8,7 +8,7 @@
 
 namespace
 {
-        // Whether central_finite_difference <Index> (a...) is a valid call.
+    // Whether central_finite_difference <Index> (a...) is a valid call.
         template <std::size_t Index, class... A>
         concept
     callable = requires (A&&... a)
@@ -16,8 +16,8 @@ namespace
         central_finite_difference <Index> (std::forward <A> (a)...);
     };
 
-        // Whether central_finite_difference <0, Order, Accuracy> (a...) is a
-        // valid call.
+    // Whether central_finite_difference <0, Order, Accuracy> (a...) is a valid
+    // call.
         template <std::size_t Order, std::size_t Accuracy, class... A>
         concept
     callable_scheme = requires (A&&... a)
@@ -38,8 +38,8 @@ namespace
 
         using
     identity_2_t = decltype (identity_2);
-        // x^N, computed by repeated multiplication: exact on the dyadic
-        // values used below.
+    // x^N, computed by repeated multiplication: exact on the dyadic values used
+    // below.
         template <int N>
         constexpr auto
     monomial = [] (double x)
@@ -53,7 +53,7 @@ namespace
         return r;
     };
 
-        // The derivative of order K of x^N.
+    // The derivative of order K of x^N.
         template <int N, int K>
         double
     monomial_derivative (double x)
@@ -71,9 +71,9 @@ namespace
         return r;
     }
 
-        // A central scheme of order K and accuracy P is exact for the
-        // polynomials of degree less than K + P. With x = 1 and h = 1/2, all
-        // the values are exactly representable, so the result is exact.
+    // A central scheme of order K and accuracy P is exact for the polynomials
+    // of degree less than K + P. With x = 1 and h = 1/2, all the values are
+    // exactly representable, so the result is exact.
         template <std::size_t K, std::size_t P, int N>
         void
     check_exact ()
@@ -82,8 +82,8 @@ namespace
         x = 1.0;
             volatile double
         h = 0.5;
-        CAPTURE (N);
-        CHECK (central_finite_difference <0, K, P> (monomial <N>, h, x)
+        CAPTURE(N);
+        CHECK(central_finite_difference <0, K, P> (monomial <N>, h, x)
             == monomial_derivative <N, int (K)> (x));
     }
 
@@ -94,8 +94,8 @@ namespace
         (check_exact <K, P, N> (), ...);
     }
 
-        // The ratio of the errors of the scheme of order K and accuracy P on
-        // exp at 1, with the steps 0.1 and 0.05.
+    // The ratio of the errors of the scheme of order K and accuracy P on exp at
+    // 1, with the steps 0.1 and 0.05.
         template <std::size_t K, std::size_t P>
         double
     convergence_ratio ()
@@ -115,7 +115,7 @@ namespace
     }
 } // namespace
 
-TEST_CASE ("exact for the polynomials of degree less than order + accuracy")
+TEST_CASE("exact for the polynomials of degree less than order + accuracy")
 {
     check_exact_up_to <1, 2> (std::make_integer_sequence <int, 3> {});
     check_exact_up_to <1, 4> (std::make_integer_sequence <int, 5> {});
@@ -123,7 +123,7 @@ TEST_CASE ("exact for the polynomials of degree less than order + accuracy")
     check_exact_up_to <2, 4> (std::make_integer_sequence <int, 6> {});
 }
 
-TEST_CASE ("leading error term for the polynomial of degree order + accuracy")
+TEST_CASE("leading error term for the polynomial of degree order + accuracy")
 {
     // The error is c h^P f^(K+P) (x), with c = 1/6, -1/30, 1/12 and -1/90.
     // With x = 1 and h = 1/2, it is exact.
@@ -131,26 +131,26 @@ TEST_CASE ("leading error term for the polynomial of degree order + accuracy")
     x = 1.0;
         volatile double
     h = 0.5;
-    CHECK (central_finite_difference <0, 1, 2> (monomial <3>, h, x)
+    CHECK(central_finite_difference <0, 1, 2> (monomial <3>, h, x)
         == 3.0 + 0.25);
-    CHECK (central_finite_difference <0, 1, 4> (monomial <5>, h, x)
+    CHECK(central_finite_difference <0, 1, 4> (monomial <5>, h, x)
         == 5.0 - 0.25);
-    CHECK (central_finite_difference <0, 2, 2> (monomial <4>, h, x)
+    CHECK(central_finite_difference <0, 2, 2> (monomial <4>, h, x)
         == 12.0 + 0.5);
-    CHECK (central_finite_difference <0, 2, 4> (monomial <6>, h, x)
+    CHECK(central_finite_difference <0, 2, 4> (monomial <6>, h, x)
         == 30.0 - 0.5);
 }
 
-TEST_CASE ("default order and accuracy: first derivative to second order")
+TEST_CASE("default order and accuracy: first derivative to second order")
 {
         volatile double
     x = 1.0;
         volatile double
     h = 0.5;
-    CHECK (central_finite_difference (monomial <3>, h, x) == 3.0 + 0.25);
+    CHECK(central_finite_difference (monomial <3>, h, x) == 3.0 + 0.25);
 }
 
-TEST_CASE ("derivative with respect to the argument of the given index")
+TEST_CASE("derivative with respect to the argument of the given index")
 {
     // f (x, y) = x^3 y^5 + x y, exact on dyadic values.
         auto const
@@ -165,34 +165,34 @@ TEST_CASE ("derivative with respect to the argument of the given index")
         volatile double
     h = 0.25;
     // Degree 3 in x: the fourth order schemes are exact.
-    CHECK (central_finite_difference <0, 1, 4> (f, h, x, y)
+    CHECK(central_finite_difference <0, 1, 4> (f, h, x, y)
         == 3.0 * x * x * monomial <5> (y) + y);
-    CHECK (central_finite_difference <0, 2, 4> (f, h, x, y)
+    CHECK(central_finite_difference <0, 2, 4> (f, h, x, y)
         == 6.0 * x * monomial <5> (y));
     // Degree 5 in y: the sixth derivative vanishes, so the fourth order
     // scheme is exact for the second derivative...
-    CHECK (central_finite_difference <1, 2, 4> (f, h, x, y)
+    CHECK(central_finite_difference <1, 2, 4> (f, h, x, y)
         == x * x * x * 20.0 * monomial <3> (y));
     // ... but not for the first derivative: error -h^4/30 * 120 x^3.
-    CHECK (central_finite_difference <1, 1, 4> (f, h, x, y)
+    CHECK(central_finite_difference <1, 1, 4> (f, h, x, y)
         == x * x * x * 5.0 * monomial <4> (y) + x
             - 4.0 * h * h * h * h * x * x * x);
 }
 
-TEST_CASE ("convergence compared with std::exp")
+TEST_CASE("convergence compared with std::exp")
 {
     // Halving the step divides the error by about 2^P.
-    CHECK (convergence_ratio <1, 2> ()
+    CHECK(convergence_ratio <1, 2> ()
         == doctest::Approx { 4.0 }.epsilon (0.01));
-    CHECK (convergence_ratio <1, 4> ()
+    CHECK(convergence_ratio <1, 4> ()
         == doctest::Approx { 16.0 }.epsilon (0.01));
-    CHECK (convergence_ratio <2, 2> ()
+    CHECK(convergence_ratio <2, 2> ()
         == doctest::Approx { 4.0 }.epsilon (0.01));
-    CHECK (convergence_ratio <2, 4> ()
+    CHECK(convergence_ratio <2, 4> ()
         == doctest::Approx { 16.0 }.epsilon (0.01));
 }
 
-TEST_CASE ("the function is called as an lvalue: it is called several times")
+TEST_CASE("the function is called as an lvalue: it is called several times")
 {
     // The rvalue overload stands for one that consumes the object (e.g.
     // moves from a member): calling it more than once would be a use after
@@ -215,13 +215,13 @@ TEST_CASE ("the function is called as an lvalue: it is called several times")
     x = 1.0;
         volatile double
     h = 0.5;
-    CHECK (central_finite_difference <0, 1, 2> (function_t {}, h, x) == 2.0);
-    CHECK (central_finite_difference <0, 1, 4> (function_t {}, h, x) == 2.0);
-    CHECK (central_finite_difference <0, 2, 2> (function_t {}, h, x) == 2.0);
-    CHECK (central_finite_difference <0, 2, 4> (function_t {}, h, x) == 2.0);
+    CHECK(central_finite_difference <0, 1, 2> (function_t {}, h, x) == 2.0);
+    CHECK(central_finite_difference <0, 1, 4> (function_t {}, h, x) == 2.0);
+    CHECK(central_finite_difference <0, 2, 2> (function_t {}, h, x) == 2.0);
+    CHECK(central_finite_difference <0, 2, 4> (function_t {}, h, x) == 2.0);
 }
 
-TEST_CASE ("the shifted argument keeps its type: no narrowing")
+TEST_CASE("the shifted argument keeps its type: no narrowing")
 {
     // A double step would be truncated by an int argument, and rounded by a
     // float one (1000.f + 1e-6 == 1000.f).
@@ -238,10 +238,10 @@ TEST_CASE ("the shifted argument keeps its type: no narrowing")
     x = 1.0;
         volatile float
     h = 0.5f;
-    CHECK (central_finite_difference (monomial <2>, h, x) == 2.0);
+    CHECK(central_finite_difference (monomial <2>, h, x) == 2.0);
 }
 
-TEST_CASE ("only the implemented schemes are callable")
+TEST_CASE("only the implemented schemes are callable")
 {
     static_assert (callable_scheme <1, 2, identity_t, double, double>);
     static_assert (callable_scheme <1, 4, identity_t, double, double>);
@@ -254,14 +254,14 @@ TEST_CASE ("only the implemented schemes are callable")
     static_assert (not callable_scheme <1, 6, identity_t, double, double>);
 }
 
-TEST_CASE ("the index must designate an argument")
+TEST_CASE("the index must designate an argument")
 {
     static_assert (not callable <1, identity_t, double, double>);
     static_assert (not callable <2, identity_2_t, double, double, double>);
     static_assert (not callable <0, identity_t, double>);
 }
 
-TEST_CASE ("the function must be callable with the arguments")
+TEST_CASE("the function must be callable with the arguments")
 {
         constexpr auto
     takes_string = [] (std::string const&) { return 0.0; };
@@ -283,7 +283,7 @@ TEST_CASE ("the function must be callable with the arguments")
     static_assert (not callable <0, rvalue_only, double, double>);
 }
 
-TEST_CASE ("the values of the function support the arithmetic of the scheme")
+TEST_CASE("the values of the function support the arithmetic of the scheme")
 {
         constexpr auto
     returns_void = [] (double) {};
