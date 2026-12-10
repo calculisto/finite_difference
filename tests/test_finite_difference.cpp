@@ -1,3 +1,4 @@
+#include "test_tools.hpp"
 #include <doctest/doctest.h>
 #include <calculisto/finite_difference/finite_difference.hpp>
     using calculisto::finite_difference::central_finite_difference;
@@ -182,14 +183,11 @@ TEST_CASE("derivative with respect to the argument of the given index")
 TEST_CASE("convergence compared with std::exp")
 {
     // Halving the step divides the error by about 2^P.
-    CHECK(convergence_ratio <1, 2> ()
-        == doctest::Approx { 4.0 }.epsilon (0.01));
-    CHECK(convergence_ratio <1, 4> ()
-        == doctest::Approx { 16.0 }.epsilon (0.01));
-    CHECK(convergence_ratio <2, 2> ()
-        == doctest::Approx { 4.0 }.epsilon (0.01));
-    CHECK(convergence_ratio <2, 4> ()
-        == doctest::Approx { 16.0 }.epsilon (0.01));
+    // The higher order terms make it differ by at most 9e-4 relatively.
+    CHECK(within_relative (convergence_ratio <1, 2> (), 4.0, 0.01));
+    CHECK(within_relative (convergence_ratio <1, 4> (), 16.0, 0.01));
+    CHECK(within_relative (convergence_ratio <2, 2> (), 4.0, 0.01));
+    CHECK(within_relative (convergence_ratio <2, 4> (), 16.0, 0.01));
 }
 
 TEST_CASE("the function is called as an lvalue: it is called several times")

@@ -11,7 +11,7 @@ FetchContent_Declare (doctest
 )
 FetchContent_MakeAvailable (doctest)
 
-add_executable (tests tests.cpp test_finite_difference.cpp)
+add_executable (tests tests.cpp test_finite_difference.cpp test_test_tools.cpp)
 target_link_libraries (tests PRIVATE
     calculisto::finite_difference
     doctest::doctest
