@@ -95,7 +95,7 @@ detail
         }
         else
         {
-                const auto
+                auto const
             y = shift_by <Index> (offset * delta, x);
             return coefficient * std::apply (F, y);
         }
@@ -109,7 +109,7 @@ detail
         S = stencil <Order, Accuracy>;
             constexpr auto
         size = std::size (S::offsets);
-            const auto
+            auto const
         sum = [&] <std::size_t... I> (std::index_sequence <I...>)
         {
             return (... + term <Index, S, I> (F, delta, x));
@@ -189,7 +189,7 @@ central_finite_difference (auto&& F, auto const& delta, auto const&... args)
         >
 {
     // The function is called with copies of the arguments, as const lvalues.
-        const std::tuple <std::remove_cvref_t <decltype (args)>...>
+        std::tuple <std::remove_cvref_t <decltype (args)>...> const
     x { args... };
     return detail::evaluate <Index, Order, Accuracy> (F, delta, x);
 }

@@ -5,7 +5,7 @@
 main ()
 {
     // The second order scheme is exact for a quadratic function.
-        const auto
+        auto const
     d = central_finite_difference ([] (double x) { return x * x; }, 0.5, 1.0);
     return d == 2.0 ? 0 : 1;
 }

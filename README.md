@@ -7,14 +7,14 @@ of functions of several variables, to second or fourth order of accuracy.
 #include <calculisto/finite_difference/finite_difference.hpp>
     using calculisto::finite_difference::central_finite_difference;
 
-    const auto
+    auto const
 f = [] (double x, double y) { return x * x * y * y; };
 // d f / d x = 8 at (1, 2): the first derivative with respect to argument 0,
 // to second order, with the step 1e-5.
-    const auto
+    auto const
 dfdx = central_finite_difference (f, 1e-5, 1.0, 2.0);
 // d^2 f / d y^2 = 2 at (1, 2), to fourth order, with the step 1e-3.
-    const auto
+    auto const
 d2fdy2 = central_finite_difference <1, 2, 4> (f, 1e-3, 1.0, 2.0);
 ```
 `central_finite_difference <Index, Order, Accuracy> (f, h, x...)` approximates

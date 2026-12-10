@@ -102,11 +102,11 @@ namespace
     {
             volatile double
         x = 1.0;
-            const auto
+            auto const
         f = [] (double t) { return std::exp (t); };
-            const double
+            double const
         exact = std::exp (x);
-            const auto
+            auto const
         error = [&] (double h)
         {
             return central_finite_difference <0, K, P> (f, h, x) - exact;
@@ -153,7 +153,7 @@ TEST_CASE ("default order and accuracy: first derivative to second order")
 TEST_CASE ("derivative with respect to the argument of the given index")
 {
     // f (x, y) = x^3 y^5 + x y, exact on dyadic values.
-        const auto
+        auto const
     f = [] (double x, double y)
     {
         return monomial <3> (x) * monomial <5> (y) + x * y;
