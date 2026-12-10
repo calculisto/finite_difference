@@ -166,6 +166,17 @@ detail
         });
 } // namespace detail
 
+// The derivative of order Order (1 or 2) of function with respect to its
+// argument number Index, at arguments, by the central scheme of the given
+// accuracy (2 or 4) with the step delta: the truncation error is proportional
+// to delta^Accuracy, the rounding error to epsilon / delta^Order.
+//
+// The call is valid (and only then) when Index designates an argument, the
+// scheme is implemented, the argument at Index shifted by multiples of delta
+// keeps its type (an int argument would truncate a double step, a float one
+// would round it), and function can be called as an lvalue with the
+// arguments as const lvalues (it is called several times), giving values
+// that support the arithmetic of the scheme.
     template <
           std::size_t Index = 0
         , std::size_t Order = 1
