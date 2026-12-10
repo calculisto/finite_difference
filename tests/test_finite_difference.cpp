@@ -268,7 +268,7 @@ TEST_CASE("the function must be callable with the arguments")
         constexpr auto
     takes_two = [] (double, double) { return 0.0; };
         struct
-    rvalue_only
+    rvalue_only_t
     {
             double
         operator () (double x) &&
@@ -280,7 +280,7 @@ TEST_CASE("the function must be callable with the arguments")
     static_assert (not callable <0, decltype (takes_two), double, double>);
     // The function is called several times: it must be callable as an
     // lvalue.
-    static_assert (not callable <0, rvalue_only, double, double>);
+    static_assert (not callable <0, rvalue_only_t, double, double>);
 }
 
 TEST_CASE("the values of the function support the arithmetic of the scheme")

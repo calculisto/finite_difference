@@ -29,11 +29,11 @@ detail
     //                   / denominator / h^Order
         template <std::size_t Order, std::size_t Accuracy>
         struct
-    stencil;
+    stencil_t;
 
         template <>
         struct
-    stencil <1, 2>
+    stencil_t <1, 2>
     {
             static constexpr int
         offsets[] { -1, 1 };
@@ -45,7 +45,7 @@ detail
 
         template <>
         struct
-    stencil <1, 4>
+    stencil_t <1, 4>
     {
             static constexpr int
         offsets[] { -2, -1, 1, 2 };
@@ -57,7 +57,7 @@ detail
 
         template <>
         struct
-    stencil <2, 2>
+    stencil_t <2, 2>
     {
             static constexpr int
         offsets[] { -1, 0, 1 };
@@ -69,7 +69,7 @@ detail
 
         template <>
         struct
-    stencil <2, 4>
+    stencil_t <2, 4>
     {
             static constexpr int
         offsets[] { -2, -1, 0, 1, 2 };
@@ -83,7 +83,7 @@ detail
     // offset, so that it is passed unchanged (e.g. -0.0 stays -0.0).
         template <std::size_t Index, class Stencil, std::size_t I>
         constexpr auto
-    term (auto& F, auto const& delta, auto const& x)
+    term (auto& function, auto const& delta, auto const& x)
     {
             constexpr auto
         offset = Stencil::offsets[I];
@@ -91,36 +91,36 @@ detail
         coefficient = Stencil::coefficients[I];
         if constexpr (offset == 0)
         {
-            return coefficient * std::apply (F, x);
+            return coefficient * std::apply (function, x);
         }
         else
         {
                 auto const
             y = shift_by <Index> (offset * delta, x);
-            return coefficient * std::apply (F, y);
+            return coefficient * std::apply (function, y);
         }
     }
 
         template <std::size_t Index, std::size_t Order, std::size_t Accuracy>
         constexpr auto
-    evaluate (auto& F, auto const& delta, auto const& x)
+    evaluate (auto& function, auto const& delta, auto const& x)
     {
             using
-        S = stencil <Order, Accuracy>;
+        scheme_t = stencil_t <Order, Accuracy>;
             constexpr auto
-        size = std::size (S::offsets);
+        size = std::size (scheme_t::offsets);
             auto const
         sum = [&] <std::size_t... I> (std::index_sequence <I...>)
         {
-            return (... + term <Index, S, I> (F, delta, x));
+            return (... + term <Index, scheme_t, I> (function, delta, x));
         } (std::make_index_sequence <size> {});
         if constexpr (Order == 1)
         {
-            return sum / S::denominator / delta;
+            return sum / scheme_t::denominator / delta;
         }
         else
         {
-            return sum / S::denominator / delta / delta;
+            return sum / scheme_t::denominator / delta / delta;
         }
     }
 
@@ -143,22 +143,22 @@ detail
 
         template <std::size_t Order, std::size_t Accuracy>
         concept
-    implemented = requires { stencil <Order, Accuracy>::denominator; };
+    implemented = requires { stencil_t <Order, Accuracy>::denominator; };
 
-    // The function F can be called with the arguments X, and its values support
-    // the arithmetic of a scheme of order Order with a step D.
-        template <std::size_t Order, class F, class D, class... X>
+    // A function of type Function can be called with the arguments X, and its
+    // values support the arithmetic of a scheme of order Order with a step D.
+        template <std::size_t Order, class Function, class D, class... X>
         concept
-    differentiable = std::invocable <F&, X const&...>
+    differentiable = std::invocable <Function&, X const&...>
         and requires (
-              std::invoke_result_t <F&, X const&...> const& r
+              std::invoke_result_t <Function&, X const&...> const& r
             , int k
             , D const& delta
         ){
             (k * r + k * r) / k / delta;
         }
         and (Order == 1 or requires (
-              std::invoke_result_t <F&, X const&...> const& r
+              std::invoke_result_t <Function&, X const&...> const& r
             , int k
             , D const& delta
         ){
@@ -172,23 +172,27 @@ detail
         , std::size_t Accuracy = 2
     >
     constexpr auto
-central_finite_difference (auto&& F, auto const& delta, auto const&... args)
-    requires (Index < sizeof... (args))
+central_finite_difference (
+      auto&& function
+    , auto const& delta
+    , auto const&... arguments
+)
+    requires (Index < sizeof... (arguments))
         and detail::implemented <Order, Accuracy>
         and detail::shiftable_by <
-              detail::argument_t <Index, decltype (args)...>
+              detail::argument_t <Index, decltype (arguments)...>
             , std::remove_cvref_t <decltype (delta)>
         >
         and detail::differentiable <
               Order
-            , std::remove_reference_t <decltype (F)>
+            , std::remove_reference_t <decltype (function)>
             , std::remove_cvref_t <decltype (delta)>
-            , std::remove_cvref_t <decltype (args)>...
+            , std::remove_cvref_t <decltype (arguments)>...
         >
 {
     // The function is called with copies of the arguments, as const lvalues.
-        std::tuple <std::remove_cvref_t <decltype (args)>...> const
-    x { args... };
-    return detail::evaluate <Index, Order, Accuracy> (F, delta, x);
+        std::tuple <std::remove_cvref_t <decltype (arguments)>...> const
+    x { arguments... };
+    return detail::evaluate <Index, Order, Accuracy> (function, delta, x);
 }
 } // namespace calculisto::finite_difference
