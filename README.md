@@ -55,6 +55,37 @@ order 1, the total error is smallest for a step of about epsilon to the power
 
 A step 10 times too small or too large typically costs one to three digits.
 
+### Checking a derivative
+`check_derivative <Index> (f, d, x...)` compares `d`, a hand-written
+derivative of `f` with respect to its argument number `Index`, with a central
+finite difference of `f`, at `x...`:
+```cpp
+    auto const
+f = [] (double t, double p) { return t * t * p; };
+    auto const
+d_f_d_t = [] (double t, double p) { return 2 * t * p; };
+// In a doctest test: on failure, it prints the derivative, the finite
+// difference, their difference and the tolerance, in hexadecimal and in
+// decimal with all their digits.
+CHECK(check_derivative <0> (f, d_f_d_t, 300.0, 1e5));
+```
+The step is chosen from the argument (epsilon to the power 1/3 times `|x|`,
+rounded to a power of 2), so the argument must be nonzero, and the function
+must vary on the scale of `|x|`. The tolerance comes from Richardson's
+estimate of the truncation error and from the noise of `f` and of `d`,
+measured around `x...`: it holds where the derivative crosses zero, and where
+`f` or `d` lose digits to a cancellation. In `double`, on 12 functions of
+`std::` at random points, no correct derivative fails, and one off by a
+relative 1e-6 fails except where it is nearly 0. In `float`, the errors
+smaller than about 1e-3 pass.
+
+The result, a `derivative_check_t <T>` with the members `derivative`,
+`finite_difference` and `tolerance`, converts to `true` when the check passes.
+The call is valid when `Index` designates a floating-point argument, and `f`
+and `d` can be called as const lvalues with the arguments as const lvalues,
+giving floating-point values. It is `noexcept` when these calls and copying
+the arguments are.
+
 ## Dependencies
 - A C++20 compiler.
 - [CMake](https://cmake.org) 3.25 or later, to install the library or run the

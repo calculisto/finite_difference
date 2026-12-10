@@ -2,8 +2,15 @@
 #include <doctest/doctest.h>
 #include <calculisto/finite_difference/finite_difference.hpp>
     using calculisto::finite_difference::central_finite_difference;
+    using calculisto::finite_difference::check_derivative;
+    using calculisto::finite_difference::derivative_check_t;
 #include <cmath>
 #include <cstddef>
+#include <cstdio>
+#include <ios>
+#include <limits>
+#include <numbers>
+#include <sstream>
 #include <string>
 #include <utility>
 
@@ -234,6 +241,64 @@ namespace
 
         using
     noexcept_first_t = decltype (noexcept_first);
+
+    // Whether check_derivative <Index> (a...) is a valid call.
+        template <std::size_t Index, class... A>
+        concept
+    checkable = requires (A&&... a)
+    {
+        check_derivative <Index> (std::forward <A> (a)...);
+    };
+
+    // Whether check_derivative <Index> (a...) is noexcept.
+        template <std::size_t Index, class... A>
+        constexpr bool
+    nothrow_check = noexcept (
+        check_derivative <Index> (std::declval <A> ()...)
+    );
+
+    // x as the test tools print it: in hexadecimal, and in decimal with the
+    // digits that identify it.
+        template <class T>
+        std::string
+    printed (T x)
+    {
+            char
+        buffer [128];
+        if constexpr (std::same_as <T, long double>)
+        {
+            std::snprintf (
+                  buffer
+                , sizeof buffer
+                , "%La (%.*Lg)"
+                , x
+                , std::numeric_limits <T>::max_digits10
+                , x
+            );
+        }
+        else
+        {
+            std::snprintf (
+                  buffer
+                , sizeof buffer
+                , "%a (%.*g)"
+                , static_cast <double> (x)
+                , std::numeric_limits <T>::max_digits10
+                , static_cast <double> (x)
+            );
+        }
+        return buffer;
+    }
+
+    // The derivative of f multiplied by 1 + relative.
+        auto
+    off_by (auto const& derivative, double relative)
+    {
+        return [&derivative, relative] (auto const&... x)
+        {
+            return derivative (x...) * (1 + relative);
+        };
+    }
 } // namespace
 
 TEST_CASE("exact for the polynomials of degree less than order + accuracy")
@@ -478,4 +543,280 @@ TEST_CASE("noexcept when nothing the scheme does throws")
         , 0.5
         , throwing_argument_t <0> { x }
     ) == 1.0);
+}
+
+TEST_CASE("check_derivative: correct derivatives pass")
+{
+        auto const
+    exp = [] (double x) { return std::exp (x); };
+        auto const
+    log = [] (double x) { return std::log (x); };
+        auto const
+    inverse = [] (double x) { return 1 / x; };
+        auto const
+    sin = [] (double x) { return std::sin (x); };
+        auto const
+    cos = [] (double x) { return std::cos (x); };
+    for (auto const x: { -20.0, -1.5, 1e-3, 0.7, 3.0, 40.0 })
+    {
+        CAPTURE(x);
+        CHECK(check_derivative (exp, exp, opaque <double> (x)));
+        CHECK(check_derivative (sin, cos, opaque <double> (x)));
+    }
+    for (auto const x: { 1e-3, 0.7, 1.0, 3.0, 1e3 })
+    {
+        CAPTURE(x);
+        CHECK(check_derivative (log, inverse, opaque <double> (x)));
+    }
+    // Where the derivative is 0, or nearly: a fixed relative tolerance would
+    // fail there.
+    CHECK(check_derivative (
+          [] (double x) { return x * x * x - 3 * x; }
+        , [] (double x) { return 3 * x * x - 3; }
+        , opaque <double> (1.0)
+    ));
+    CHECK(check_derivative (sin, cos, opaque <double> (std::numbers::pi / 2)));
+    // With respect to the second argument.
+    CHECK(check_derivative <1> (
+          [] (double x, double y) { return std::sin (x * y) + x / y; }
+        , [] (double x, double y) { return x * std::cos (x * y) - x / (y * y); }
+        , opaque <double> (0.3)
+        , opaque <double> (-2.5)
+    ));
+    // In float and long double.
+    CHECK(check_derivative (
+          [] (float x) { return std::exp (x); }
+        , [] (float x) { return std::exp (x); }
+        , opaque <float> (1.5)
+    ));
+    CHECK(check_derivative (
+          [] (long double x) { return std::exp (x); }
+        , [] (long double x) { return std::exp (x); }
+        , opaque <long double> (1.5)
+    ));
+}
+
+TEST_CASE("check_derivative: each part of the tolerance is needed")
+{
+    // The truncation error, bounded by Richardson's estimate, where the
+    // function varies faster than its argument.
+    CHECK(check_derivative (
+          [] (double x) { return std::sin (100 * x); }
+        , [] (double x) { return 100 * std::cos (100 * x); }
+        , opaque <double> (1.0)
+    ));
+    // The noise of the function, computed with a cancellation.
+    CHECK(check_derivative (
+          [] (double x) { return (std::exp (x) + 1e8) - 1e8; }
+        , [] (double x) { return std::exp (x); }
+        , opaque <double> (1.0)
+    ));
+    // The noise of the derivative, computed with a cancellation.
+    CHECK(check_derivative (
+          [] (double x) { return std::exp (x); }
+        , [] (double x) { return (std::exp (x) + 1e8) - 1e8; }
+        , opaque <double> (1.0)
+    ));
+    // A variation smaller than the rounding of the value: the function is
+    // constant in floating point, and its finite difference 0.
+    CHECK(check_derivative (
+          [] (double x) { return 1 + 1e-17 * x; }
+        , [] (double /* x */) { return 1e-17; }
+        , opaque <double> (1.0)
+    ));
+    // A rounding error that changes too slowly to show at 4 ulps of the
+    // argument: 1 - cos (x) is the same over many ulps of a small x.
+    for (auto const x: { 0.0114139647, 0.0174529257, 0.0242074089 })
+    {
+        CAPTURE(x);
+        CHECK(check_derivative (
+              [] (double t) { return (1 - std::cos (t)) / (t * t); }
+            , [] (double t)
+            {
+                return (t * std::sin (t) - 2 * (1 - std::cos (t)))
+                    / (t * t * t);
+            }
+            , opaque <double> (x)
+        ));
+    }
+}
+
+TEST_CASE("check_derivative: wrong derivatives fail")
+{
+        auto const
+    exp = [] (double x) { return std::exp (x); };
+        auto const
+    log = [] (double x) { return std::log (x); };
+        auto const
+    inverse = [] (double x) { return 1 / x; };
+        auto const
+    sqrt = [] (double x) { return std::sqrt (x); };
+        auto const
+    d_sqrt = [] (double x) { return 1 / (2 * std::sqrt (x)); };
+    for (auto const x: { -1.5, 0.7, 3.0, 40.0 })
+    {
+        CAPTURE(x);
+            auto const
+        y = opaque <double> (x);
+        CHECK(not check_derivative (exp, off_by (exp, 1e-6), y));
+        CHECK(not check_derivative (exp, off_by (exp, -1e-6), y));
+    }
+    for (auto const x: { 1e-3, 0.7, 3.0, 1e3 })
+    {
+        CAPTURE(x);
+            auto const
+        y = opaque <double> (x);
+        CHECK(not check_derivative (log, off_by (inverse, 1e-6), y));
+        CHECK(not check_derivative (sqrt, off_by (d_sqrt, 1e-6), y));
+    }
+    // Where the function is computed accurately, much smaller errors fail:
+    // 1e-8 is 12 to 19 times the tolerance.
+    for (auto const x: { 0.7, 3.0, 1e3 })
+    {
+        CAPTURE(x);
+            auto const
+        y = opaque <double> (x);
+        CHECK(not check_derivative (sqrt, off_by (d_sqrt, 1e-8), y));
+        CHECK(not check_derivative (sqrt, off_by (d_sqrt, -1e-8), y));
+    }
+    // A coefficient forgotten.
+    CHECK(not check_derivative (
+          [] (double x) { return std::sin (2 * x); }
+        , [] (double x) { return std::cos (2 * x); }
+        , opaque <double> (0.3)
+    ));
+    // With respect to the wrong argument.
+    CHECK(not check_derivative <1> (
+          [] (double x, double y) { return x * x * y; }
+        , [] (double x, double y) { return 2 * x * y; }
+        , opaque <double> (0.3)
+        , opaque <double> (-2.5)
+    ));
+}
+
+TEST_CASE("check_derivative: the argument must be nonzero")
+{
+    // The step is 0: the finite difference is NaN, and the check fails.
+        auto const
+    check = check_derivative (
+          [] (double x) { return std::exp (x); }
+        , [] (double x) { return std::exp (x); }
+        , opaque <double> (0.0)
+    );
+    CHECK(not check);
+    CHECK(std::isnan (check.finite_difference));
+}
+
+TEST_CASE("derivative_check_t: true within the tolerance")
+{
+    CHECK(derivative_check_t <double> { 1.0, 1.0, 0.0 });
+    CHECK(derivative_check_t <double> { 1.0, 1.5, 0.5 });
+    CHECK(derivative_check_t <double> { 1.5, 1.0, 0.5 });
+    CHECK(not derivative_check_t <double> { 1.0, 1.5, 0.25 });
+    CHECK(not derivative_check_t <double> { 1.5, 1.0, 0.25 });
+        constexpr auto
+    nan = std::numeric_limits <double>::quiet_NaN ();
+        constexpr auto
+    infinity = std::numeric_limits <double>::infinity ();
+    CHECK(not derivative_check_t <double> { nan, 1.0, infinity });
+    CHECK(not derivative_check_t <double> { 1.0, nan, infinity });
+    CHECK(not derivative_check_t <double> { 1.0, 1.0, nan });
+}
+
+TEST_CASE("derivative_check_t: printed with all the digits")
+{
+        auto const
+    expected = [] <class T> (T d, T f, T t)
+    {
+        return "{ derivative: " + printed (d)
+            + ", finite difference: " + printed (f)
+            + ", difference: " + printed (d - f)
+            + ", tolerance: " + printed (t) + " }";
+    };
+    {
+            std::ostringstream
+        out;
+        out << derivative_check_t <double> { 0.1, 1.0 / 3, 1e-300 };
+        CHECK(out.str () == expected (0.1, 1.0 / 3, 1e-300));
+    }
+    {
+            std::ostringstream
+        out;
+        out << derivative_check_t <float> { 0.1f, 1.0f / 3, 1e-30f };
+        CHECK(out.str () == expected (0.1f, 1.0f / 3, 1e-30f));
+    }
+    {
+            std::ostringstream
+        out;
+        out << derivative_check_t <long double> { 0.1L, 1.0L / 3, 1e-300L };
+        CHECK(out.str () == expected (0.1L, 1.0L / 3, 1e-300L));
+    }
+    // The format of the stream is left as it was.
+        std::ostringstream
+    out;
+    out << std::fixed;
+    out.precision (3);
+        auto const
+    flags = out.flags ();
+    out << derivative_check_t <double> { 0.1, 0.2, 0.3 };
+    CHECK(out.flags () == flags);
+    CHECK(out.precision () == 3);
+}
+
+TEST_CASE("check_derivative: the calls that are valid")
+{
+        constexpr auto
+    exp = [] (double x) { return std::exp (x); };
+        using
+    exp_t = decltype (exp);
+        constexpr auto
+    to_string = [] (double) { return std::string {}; };
+        using
+    to_string_t = decltype (to_string);
+        constexpr auto
+    of_two = [] (double x, double y) { return x * y; };
+        using
+    of_two_t = decltype (of_two);
+    static_assert (checkable <0, exp_t, exp_t, double>);
+    static_assert (checkable <0, exp_t, exp_t, float>);
+    static_assert (checkable <1, of_two_t, of_two_t, double, double>);
+    // The argument Index must exist, and be a floating-point number.
+    static_assert (not checkable <1, exp_t, exp_t, double>);
+    static_assert (not checkable <0, exp_t, exp_t, int>);
+    static_assert (checkable <1, of_two_t, of_two_t, int, double>);
+    // The function and the derivative take the arguments.
+    static_assert (not checkable <0, of_two_t, exp_t, double>);
+    static_assert (not checkable <0, exp_t, of_two_t, double>);
+    // They give floating-point values.
+    static_assert (not checkable <0, to_string_t, exp_t, double>);
+    static_assert (not checkable <0, exp_t, to_string_t, double>);
+}
+
+TEST_CASE("check_derivative: noexcept when the functions are")
+{
+        constexpr auto
+    nothrow_exp = [] (double x) noexcept { return std::exp (x); };
+        using
+    nothrow_exp_t = decltype (nothrow_exp);
+        constexpr auto
+    exp = [] (double x) { return std::exp (x); };
+        using
+    exp_t = decltype (exp);
+    static_assert (nothrow_check <0, nothrow_exp_t, nothrow_exp_t, double>);
+    static_assert (not nothrow_check <0, exp_t, nothrow_exp_t, double>);
+    static_assert (not nothrow_check <0, nothrow_exp_t, exp_t, double>);
+    // The arguments are copied.
+        constexpr auto
+    of_two = [] (double x, auto const& y) noexcept
+    {
+        return x * y.value;
+    };
+        using
+    of_two_t = decltype (of_two);
+    static_assert (not nothrow_check <
+          0, of_two_t, of_two_t, double, throwing_argument_t <6>
+    >);
+    static_assert (nothrow_check <
+          0, of_two_t, of_two_t, double, throwing_argument_t <0>
+    >);
 }
