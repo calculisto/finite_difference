@@ -155,21 +155,25 @@ detail
     // values support the arithmetic of a scheme of order Order with a step D.
         template <std::size_t Order, class Function, class D, class... X>
         concept
-    differentiable = std::invocable <Function&, X const&...>
+    differentiable =
+            std::invocable <Function&, X const&...>
         and requires (
               std::invoke_result_t <Function&, X const&...> const& r
             , int k
             , D const& delta
-        ){
-            (k * r + k * r) / k / delta;
-        }
-        and (Order == 1 or requires (
-              std::invoke_result_t <Function&, X const&...> const& r
-            , int k
-            , D const& delta
-        ){
-            (k * r + k * r) / k / delta / delta;
-        });
+            ){
+                (k * r + k * r) / k / delta;
+            }
+        and (
+                   Order == 1
+                or requires (
+                      std::invoke_result_t <Function&, X const&...> const& r
+                    , int k
+                    , D const& delta
+                   ){
+                       (k * r + k * r) / k / delta / delta;
+                   }
+            );
 
     // Nothing differentiable <Order, Function, D, X...> checks throws: calling
     // the function, copying the arguments, shifting the one at Index and
@@ -183,7 +187,7 @@ detail
         >
         concept
     nothrow_differentiable =
-        std::is_nothrow_invocable_v <Function&, X const&...>
+            std::is_nothrow_invocable_v <Function&, X const&...>
         and (std::is_nothrow_copy_constructible_v <X> and ...)
         and std::is_nothrow_move_assignable_v <argument_t <Index, X...>>
         and requires (
@@ -191,17 +195,20 @@ detail
             , std::invoke_result_t <Function&, X const&...> const& r
             , int k
             , D const& delta
-        ){
-            { x + k * delta } noexcept;
-            { (k * r + k * r) / k / delta } noexcept;
-        }
-        and (Order == 1 or requires (
-              std::invoke_result_t <Function&, X const&...> const& r
-            , int k
-            , D const& delta
-        ){
-            { (k * r + k * r) / k / delta / delta } noexcept;
-        });
+            ){
+                { x + k * delta } noexcept;
+                { (k * r + k * r) / k / delta } noexcept;
+            }
+        and (
+                   Order == 1
+                or requires (
+                      std::invoke_result_t <Function&, X const&...> const& r
+                    , int k
+                    , D const& delta
+                   ){
+                       { (k * r + k * r) / k / delta / delta } noexcept;
+                   }
+            );
 } // namespace detail
 
 // The derivative of order Order (1 or 2) of function with respect to its
@@ -234,18 +241,19 @@ central_finite_difference (
         , std::remove_cvref_t <decltype (delta)>
         , std::remove_cvref_t <decltype (arguments)>...
     >)
-    requires (Index < sizeof... (arguments))
+    requires
+            (Index < sizeof... (arguments))
         and detail::implemented <Order, Accuracy>
         and detail::shiftable_by <
               detail::argument_t <Index, decltype (arguments)...>
             , std::remove_cvref_t <decltype (delta)>
-        >
+            >
         and detail::differentiable <
               Order
             , std::remove_reference_t <decltype (function)>
             , std::remove_cvref_t <decltype (delta)>
             , std::remove_cvref_t <decltype (arguments)>...
-        >
+            >
 {
     // The function is called with copies of the arguments, as const lvalues.
         std::tuple <std::remove_cvref_t <decltype (arguments)>...> const
@@ -385,10 +393,11 @@ detail
     // value.
         template <class Function, class... X>
         concept
-    checkable = std::invocable <Function const&, X const&...>
+    checkable =
+            std::invocable <Function const&, X const&...>
         and std::floating_point <std::remove_cvref_t <
               std::invoke_result_t <Function const&, X const&...>
-        >>;
+            >>;
 } // namespace detail
 
 // Compares derivative, the derivative of function with respect to its
@@ -421,29 +430,30 @@ check_derivative (
 )
     noexcept (
             (std::is_nothrow_copy_constructible_v <
-                std::remove_cvref_t <decltype (arguments)>
-            > and ...)
+                  std::remove_cvref_t <decltype (arguments)>
+             > and ...)
         and std::is_nothrow_invocable_v <
               Function const&
             , std::remove_cvref_t <decltype (arguments)> const&...
-          >
+            >
         and std::is_nothrow_invocable_v <
               Derivative const&
             , std::remove_cvref_t <decltype (arguments)> const&...
-          >
+            >
     )
-    requires (Index < sizeof... (arguments))
+    requires
+            (Index < sizeof... (arguments))
         and std::floating_point <
               detail::argument_t <Index, decltype (arguments)...>
-          >
+            >
         and detail::checkable <
               Function
             , std::remove_cvref_t <decltype (arguments)>...
-          >
+            >
         and detail::checkable <
               Derivative
             , std::remove_cvref_t <decltype (arguments)>...
-          >
+            >
 {
         using std::abs, std::cbrt, std::exp2, std::log2, std::round;
         auto const
